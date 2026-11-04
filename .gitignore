@@ -8,3 +8,4 @@ history_cache.json
 *.svg
 .env
 .venv/
+watcher_state.json

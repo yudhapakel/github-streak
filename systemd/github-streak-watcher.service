@@ -1,0 +1,13 @@
+[Unit]
+Description=GitHub Streak Real-Time Smart Event Watcher
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/yudha/projects/github-streak
+ExecStart=/usr/bin/python3 /home/yudha/projects/github-streak/watcher.py --interval 60
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
