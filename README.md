@@ -77,15 +77,29 @@ OUTPUT_PATH = "/path/to/streak.svg"   # Path to output SVG file
 CACHE_PATH = "history_cache.json"     # Local history cache path
 ```
 
-### 3. Run Manually
+### 3. Usage & CLI Options
+
+Run manually with default options:
 ```bash
 python3 generator.py
 ```
+
+Or customize via CLI flags:
+```bash
+python3 generator.py --username yudhapakel --start-year 2023 --output /path/to/streak.svg --cache history_cache.json
+```
+
+CLI options:
+- `-u, --username`: Target GitHub username (default: `yudhapakel`)
+- `-y, --start-year`: Initial year to fetch contributions from (default: `2023`)
+- `-o, --output`: Path to write generated SVG file (default: `/home/yudha/portfolio/streak.svg`)
+- `-c, --cache`: Path to JSON history cache file (default: `history_cache.json`)
+
 Output:
 ```text
 Fetching all-time contributions for yudhapakel from 2023...
-Fetching data for year 2026...
-Stats: Total=543 (Oct 2023 - Present), Current=4 (Oct 31 - Nov 03, 2026), Longest=12 (Dec 05 - Dec 16, 2024)
+Fetching data for year 2026 (yudhapakel)...
+Stats: Total=545 (Oct 2023 - Present), Current=5 (Oct 31 - Nov 04, 2026), Longest=12 (Dec 05 - Dec 16, 2024)
 SVG written to /home/yudha/portfolio/streak.svg
 ```
 

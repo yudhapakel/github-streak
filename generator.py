@@ -2,12 +2,13 @@ import urllib.request
 import re
 import os
 import json
+import argparse
 from datetime import datetime, date, timedelta
 
-USERNAME = "yudhapakel"
-START_YEAR = 2023
-OUTPUT_PATH = "/home/yudha/portfolio/streak.svg"
-CACHE_PATH = "/home/yudha/projects/github-streak/history_cache.json"
+DEFAULT_USERNAME = "yudhapakel"
+DEFAULT_START_YEAR = 2023
+DEFAULT_OUTPUT_PATH = "/home/yudha/portfolio/streak.svg"
+DEFAULT_CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history_cache.json")
 
 def fetch_year_html(username, year):
     url = f"https://github.com/users/{username}/contributions?from={year}-01-01&to={year}-12-31"
@@ -28,27 +29,27 @@ def parse_year_html(html):
         res[dt] = cnt
     return res
 
-def get_all_contributions(username):
+def get_all_contributions(username, start_year, cache_path):
     now = datetime.now()
     current_year = now.year
 
     cached_data = {}
-    if os.path.exists(CACHE_PATH):
+    if cache_path and os.path.exists(cache_path):
         try:
-            with open(CACHE_PATH, "r") as f:
+            with open(cache_path, "r") as f:
                 cached_data = json.load(f)
         except Exception as e:
             print("Warning: failed to read cache:", e)
 
     all_contributions = {}
 
-    for yr in range(START_YEAR, current_year + 1):
+    for yr in range(start_year, current_year + 1):
         yr_str = str(yr)
         # Past completed years can be cached permanently
         if yr < current_year and yr_str in cached_data:
             all_contributions.update(cached_data[yr_str])
         else:
-            print(f"Fetching data for year {yr}...")
+            print(f"Fetching data for year {yr} ({username})...")
             html = fetch_year_html(username, yr)
             yr_data = parse_year_html(html)
             all_contributions.update(yr_data)
@@ -56,11 +57,13 @@ def get_all_contributions(username):
                 cached_data[yr_str] = yr_data
 
     # Save cache for past years
-    try:
-        with open(CACHE_PATH, "w") as f:
-            json.dump(cached_data, f)
-    except Exception as e:
-        print("Warning: failed to write cache:", e)
+    if cache_path:
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(cache_path)), exist_ok=True)
+            with open(cache_path, "w") as f:
+                json.dump(cached_data, f)
+        except Exception as e:
+            print("Warning: failed to write cache:", e)
 
     return all_contributions
 
@@ -137,7 +140,7 @@ def calculate_stats(contributions):
 
     return total_contribs, current_streak, longest_streak, total_range, current_range, longest_range
 
-def generate_svg(total, current, longest, total_range, current_range, longest_range):
+def generate_svg(total, current, longest, total_range, current_range, longest_range, username=DEFAULT_USERNAME):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M UTC")
 
     svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 495 195" width="495" height="195">
@@ -166,7 +169,7 @@ def generate_svg(total, current, longest, total_range, current_range, longest_ra
   <circle cx="24" cy="22" r="4" fill="#fa7970" />
   <circle cx="38" cy="22" r="4" fill="#faa356" />
   <circle cx="52" cy="22" r="4" fill="#39d353" />
-  <text x="70" y="26" class="title">yudha@homeserver:~$ git streak yudhapakel --all-time</text>
+  <text x="70" y="26" class="title">streak@homelab:~$ git streak {username} --all-time</text>
 
   <!-- Dividers between 3 columns -->
   <line x1="165" y1="52" x2="165" y2="152" class="divider" />
@@ -194,22 +197,50 @@ def generate_svg(total, current, longest, total_range, current_range, longest_ra
   </g>
 
   <!-- Footer bar -->
-  <text x="247" y="174" class="footer">[ served live from yudha homelab via tailscale funnel • {now_str} ]</text>
+  <text x="247" y="174" class="footer">[ served live from homelab via tailscale funnel • {now_str} ]</text>
 </svg>
 """
     return svg
 
 def main():
-    print(f"Fetching all-time contributions for {USERNAME} from {START_YEAR}...")
-    contributions = get_all_contributions(USERNAME)
+    parser = argparse.ArgumentParser(
+        description="Zero-token, self-hosted GitHub contribution streak SVG generator for homelabs."
+    )
+    parser.add_argument(
+        "-u", "--username",
+        default=DEFAULT_USERNAME,
+        help=f"Target GitHub username (default: {DEFAULT_USERNAME})"
+    )
+    parser.add_argument(
+        "-y", "--start-year",
+        type=int,
+        default=DEFAULT_START_YEAR,
+        help=f"Initial year to fetch contributions from (default: {DEFAULT_START_YEAR})"
+    )
+    parser.add_argument(
+        "-o", "--output",
+        default=DEFAULT_OUTPUT_PATH,
+        help=f"Path to write generated SVG file (default: {DEFAULT_OUTPUT_PATH})"
+    )
+    parser.add_argument(
+        "-c", "--cache",
+        default=DEFAULT_CACHE_PATH,
+        help=f"Path to JSON history cache file (default: {DEFAULT_CACHE_PATH})"
+    )
+
+    args = parser.parse_args()
+
+    print(f"Fetching all-time contributions for {args.username} from {args.start_year}...")
+    contributions = get_all_contributions(args.username, args.start_year, args.cache)
     total, current, longest, total_range, current_range, longest_range = calculate_stats(contributions)
     print(f"Stats: Total={total} ({total_range}), Current={current} ({current_range}), Longest={longest} ({longest_range})")
-    svg = generate_svg(total, current, longest, total_range, current_range, longest_range)
+    svg = generate_svg(total, current, longest, total_range, current_range, longest_range, username=args.username)
     
-    os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
+    output_dir = os.path.dirname(os.path.abspath(args.output))
+    os.makedirs(output_dir, exist_ok=True)
+    with open(args.output, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"SVG written to {OUTPUT_PATH}")
+    print(f"SVG written to {args.output}")
 
 if __name__ == "__main__":
     main()
