@@ -1,0 +1,11 @@
+[Unit]
+Description=GitHub Streak SVG Generator
+After=network.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/projects/github-streak
+ExecStart=/usr/bin/python3 %h/projects/github-streak/generator.py
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,10 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local runtime cache & outputs
+history_cache.json
+*.svg
+.env
+.venv/
