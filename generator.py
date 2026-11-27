@@ -247,7 +247,7 @@ def generate_svg(stats, username=DEFAULT_USERNAME):
     <text x="0" y="88" class="stat-num">{total_all}</text>
     <text x="0" y="108" class="stat-label">Contributions</text>
     <text x="0" y="128" class="stat-sub">{total_range}</text>
-    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">⚡ <tspan fill="#58a6ff" font-weight="600">{total_year}</tspan> in {current_year}</text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle"><tspan fill="#58a6ff" font-weight="600">{total_year}</tspan> in {current_year}</text>
   </g>
 
   <!-- Column 2: Current Streak (Hero) -->
@@ -255,7 +255,7 @@ def generate_svg(stats, username=DEFAULT_USERNAME):
     <text x="0" y="88" class="stat-num" style="fill: #39d353;">{current} <tspan font-size="15" fill="#7ee787">DAYS</tspan></text>
     <text x="0" y="108" class="stat-label" style="fill: #56d364;">Current Streak</text>
     <text x="0" y="128" class="stat-sub">{current_range}</text>
-    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">🔥 <tspan fill="#e3b341" font-weight="600">On Fire Mode</tspan></text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle"><tspan fill="#39d353" font-weight="600">Active Run</tspan></text>
   </g>
 
   <!-- Column 3: Longest Streak -->
@@ -263,7 +263,7 @@ def generate_svg(stats, username=DEFAULT_USERNAME):
     <text x="0" y="88" class="stat-num">{longest} <tspan font-size="15" fill="#8b949e">DAYS</tspan></text>
     <text x="0" y="108" class="stat-label">Longest Streak</text>
     <text x="0" y="128" class="stat-sub">{longest_range}</text>
-    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">🏆 <tspan fill="#8b949e" font-weight="600">All-Time High</tspan></text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle"><tspan fill="#8b949e" font-weight="600">Personal Record</tspan></text>
   </g>
 
   <!-- Horizontal divider above footer -->
@@ -271,7 +271,7 @@ def generate_svg(stats, username=DEFAULT_USERNAME):
 
   <!-- Homelab Telemetry Footer -->
   <g transform="translate(265, 196)">
-    <text x="0" y="0" class="footer">🖥️ node: homeserver • <tspan fill="#3fb950">tailscale</tspan> funnel • live {now_str}</text>
+    <text x="0" y="0" class="footer">host: homeserver • <tspan fill="#3fb950">tailscale</tspan> funnel • live {now_str}</text>
   </g>
 </svg>
 """
