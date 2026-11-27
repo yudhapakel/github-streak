@@ -45,7 +45,6 @@ def get_all_contributions(username, start_year, cache_path):
 
     for yr in range(start_year, current_year + 1):
         yr_str = str(yr)
-        # Past completed years can be cached permanently
         if yr < current_year and yr_str in cached_data:
             all_contributions.update(cached_data[yr_str])
         else:
@@ -56,7 +55,6 @@ def get_all_contributions(username, start_year, cache_path):
             if yr < current_year:
                 cached_data[yr_str] = yr_data
 
-    # Save cache for past years
     if cache_path:
         try:
             os.makedirs(os.path.dirname(os.path.abspath(cache_path)), exist_ok=True)
@@ -69,10 +67,24 @@ def get_all_contributions(username, start_year, cache_path):
 
 def calculate_stats(contributions):
     if not contributions:
-        return 0, 0, 0, "", "", ""
+        return {
+            "total_all": 0,
+            "total_year": 0,
+            "current_streak": 0,
+            "longest_streak": 0,
+            "total_range": "",
+            "current_range": "",
+            "longest_range": "",
+            "active_today": False,
+            "current_year": datetime.now().year,
+        }
 
     sorted_dates = sorted(contributions.keys())
     total_contribs = sum(contributions.values())
+
+    now = datetime.now()
+    current_year = now.year
+    total_this_year = sum(v for k, v in contributions.items() if k.startswith(str(current_year)))
 
     def fmt_range(start_str, end_str):
         if not start_str or not end_str:
@@ -106,15 +118,17 @@ def calculate_stats(contributions):
             cur_temp_start = None
 
     # Calculate current streak
-    today_str = datetime.now().strftime("%Y-%m-%d")
-    yesterday_str = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+    today_str = now.strftime("%Y-%m-%d")
+    yesterday_str = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    active_today = contributions.get(today_str, 0) > 0
 
     current_streak = 0
     current_start = None
     current_end = None
 
     anchor_date = None
-    if contributions.get(today_str, 0) > 0:
+    if active_today:
         anchor_date = today_str
     elif contributions.get(yesterday_str, 0) > 0:
         anchor_date = yesterday_str
@@ -131,73 +145,134 @@ def calculate_stats(contributions):
             else:
                 break
 
-    # Date ranges
     first_contrib_date = next((d for d in sorted_dates if contributions[d] > 0), sorted_dates[0])
     s_dt = datetime.strptime(first_contrib_date, "%Y-%m-%d")
     total_range = f"{s_dt.strftime('%b %Y')} - Present"
     current_range = fmt_range(current_start, current_end) if current_streak > 0 else "No active streak"
     longest_range = fmt_range(longest_start, longest_end) if longest_streak > 0 else "None"
 
-    return total_contribs, current_streak, longest_streak, total_range, current_range, longest_range
+    return {
+        "total_all": total_contribs,
+        "total_year": total_this_year,
+        "current_streak": current_streak,
+        "longest_streak": longest_streak,
+        "total_range": total_range,
+        "current_range": current_range,
+        "longest_range": longest_range,
+        "active_today": active_today,
+        "current_year": current_year,
+    }
 
-def generate_svg(total, current, longest, total_range, current_range, longest_range, username=DEFAULT_USERNAME):
+def generate_svg(stats, username=DEFAULT_USERNAME):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M UTC")
 
-    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 495 195" width="495" height="195">
+    total_all = f"{stats['total_all']:,}"
+    total_year = f"{stats['total_year']:,}"
+    current = stats["current_streak"]
+    longest = stats["longest_streak"]
+    total_range = stats["total_range"]
+    current_range = stats["current_range"]
+    longest_range = stats["longest_range"]
+    current_year = stats["current_year"]
+    active_today = stats["active_today"]
+
+    # Status badge config
+    if active_today:
+        badge_bg = "rgba(57, 211, 83, 0.15)"
+        badge_border = "#39d353"
+        badge_dot = "#39d353"
+        badge_text = "STREAK SECURED"
+        dot_class = "pulse"
+    else:
+        badge_bg = "rgba(240, 136, 62, 0.15)"
+        badge_border = "#f0883e"
+        badge_dot = "#f0883e"
+        badge_text = "PENDING TODAY"
+        dot_class = "blink"
+
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 530 215" width="530" height="215">
   <defs>
     <style>
-      .bg {{ fill: #0d1117; stroke: #30363d; stroke-width: 1px; rx: 10px; }}
-      .title {{ font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; fill: #39d353; }}
-      .stat-num {{ font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace; font-size: 26px; font-weight: 700; fill: #ffffff; text-anchor: middle; }}
-      .stat-label {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #39d353; text-anchor: middle; }}
+      .bg {{ fill: #0d1117; stroke: #30363d; stroke-width: 1.5px; rx: 12px; }}
+      .title {{ font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; fill: #8b949e; }}
+      .user-highlight {{ fill: #58a6ff; font-weight: 700; }}
+      
+      .stat-num {{ font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace; font-size: 25px; font-weight: 700; fill: #ffffff; text-anchor: middle; }}
+      .stat-num-sub {{ font-size: 13px; font-weight: 500; fill: #7d8590; }}
+      .stat-label {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 600; fill: #39d353; text-anchor: middle; text-transform: uppercase; letter-spacing: 0.5px; }}
       .stat-sub {{ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size: 11px; fill: #8b949e; text-anchor: middle; }}
+      
       .divider {{ stroke: #21262d; stroke-width: 1px; }}
-      .footer {{ font-family: ui-monospace, monospace; font-size: 10px; fill: #484f58; text-anchor: middle; }}
+      .footer {{ font-family: ui-monospace, 'Cascadia Code', Menlo, monospace; font-size: 10px; fill: #484f58; text-anchor: middle; }}
+      
+      .badge-bg {{ fill: {badge_bg}; stroke: {badge_border}; stroke-width: 1px; rx: 10px; }}
+      .badge-text {{ font-family: ui-monospace, monospace; font-size: 9.5px; font-weight: 700; fill: {badge_dot}; letter-spacing: 0.5px; }}
+      
       .pulse {{ fill: #39d353; animation: pulse 2s infinite; }}
+      .blink {{ fill: #f0883e; animation: blink 1.5s infinite; }}
       @keyframes pulse {{
         0% {{ opacity: 0.4; }}
         50% {{ opacity: 1; }}
         100% {{ opacity: 0.4; }}
       }}
+      @keyframes blink {{
+        0%, 100% {{ opacity: 1; }}
+        50% {{ opacity: 0.3; }}
+      }}
     </style>
   </defs>
 
   <!-- Card Background -->
-  <rect width="493" height="193" x="1" y="1" class="bg" />
+  <rect width="528" height="213" x="1" y="1" class="bg" />
 
   <!-- Terminal Header Bar -->
-  <circle cx="24" cy="22" r="4" fill="#fa7970" />
-  <circle cx="38" cy="22" r="4" fill="#faa356" />
-  <circle cx="52" cy="22" r="4" fill="#39d353" />
-  <text x="70" y="26" class="title">streak@homelab:~$ git streak {username} --all-time</text>
+  <circle cx="22" cy="22" r="4" fill="#fa7970" />
+  <circle cx="36" cy="22" r="4" fill="#faa356" />
+  <circle cx="50" cy="22" r="4" fill="#39d353" />
+  <text x="68" y="26" class="title">git streak --user <tspan class="user-highlight">{username}</tspan></text>
+
+  <!-- Status Badge (Pojok Kanan Atas) -->
+  <g transform="translate(385, 12)">
+    <rect width="130" height="20" class="badge-bg" />
+    <circle cx="12" cy="10" r="3.5" class="{dot_class}" fill="{badge_dot}" />
+    <text x="22" y="13.5" class="badge-text">{badge_text}</text>
+  </g>
 
   <!-- Dividers between 3 columns -->
-  <line x1="165" y1="52" x2="165" y2="152" class="divider" />
-  <line x1="330" y1="52" x2="330" y2="152" class="divider" />
+  <line x1="175" y1="52" x2="175" y2="162" class="divider" />
+  <line x1="355" y1="52" x2="355" y2="162" class="divider" />
 
-  <!-- Column 1: Total Contributions -->
-  <g transform="translate(82, 0)">
-    <text x="0" y="90" class="stat-num">{total}</text>
-    <text x="0" y="112" class="stat-label">Total Contributions</text>
-    <text x="0" y="132" class="stat-sub">{total_range}</text>
+  <!-- Column 1: Contributions (All-Time + Current Year) -->
+  <g transform="translate(88, 0)">
+    <text x="0" y="88" class="stat-num">{total_all}</text>
+    <text x="0" y="108" class="stat-label">Contributions</text>
+    <text x="0" y="128" class="stat-sub">{total_range}</text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">⚡ <tspan fill="#58a6ff" font-weight="600">{total_year}</tspan> in {current_year}</text>
   </g>
 
   <!-- Column 2: Current Streak (Hero) -->
-  <g transform="translate(247, 0)">
-    <text x="0" y="90" class="stat-num" style="fill: #39d353;">{current} <tspan font-size="16">DAYS</tspan></text>
-    <text x="0" y="112" class="stat-label" style="fill: #56d364;">Current Streak</text>
-    <text x="0" y="132" class="stat-sub">{current_range}</text>
+  <g transform="translate(265, 0)">
+    <text x="0" y="88" class="stat-num" style="fill: #39d353;">{current} <tspan font-size="15" fill="#7ee787">DAYS</tspan></text>
+    <text x="0" y="108" class="stat-label" style="fill: #56d364;">Current Streak</text>
+    <text x="0" y="128" class="stat-sub">{current_range}</text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">🔥 <tspan fill="#e3b341" font-weight="600">On Fire Mode</tspan></text>
   </g>
 
   <!-- Column 3: Longest Streak -->
-  <g transform="translate(412, 0)">
-    <text x="0" y="90" class="stat-num">{longest} <tspan font-size="16">DAYS</tspan></text>
-    <text x="0" y="112" class="stat-label">Longest Streak</text>
-    <text x="0" y="132" class="stat-sub">{longest_range}</text>
+  <g transform="translate(442, 0)">
+    <text x="0" y="88" class="stat-num">{longest} <tspan font-size="15" fill="#8b949e">DAYS</tspan></text>
+    <text x="0" y="108" class="stat-label">Longest Streak</text>
+    <text x="0" y="128" class="stat-sub">{longest_range}</text>
+    <text x="0" y="148" class="stat-num-sub" text-anchor="middle">🏆 <tspan fill="#8b949e" font-weight="600">All-Time High</tspan></text>
   </g>
 
-  <!-- Footer bar -->
-  <text x="247" y="174" class="footer">[ served live from homelab via tailscale funnel • {now_str} ]</text>
+  <!-- Horizontal divider above footer -->
+  <line x1="20" y1="176" x2="510" y2="176" stroke="#21262d" stroke-width="0.8" />
+
+  <!-- Homelab Telemetry Footer -->
+  <g transform="translate(265, 196)">
+    <text x="0" y="0" class="footer">🖥️ node: homeserver • <tspan fill="#3fb950">tailscale</tspan> funnel • live {now_str}</text>
+  </g>
 </svg>
 """
     return svg
@@ -232,9 +307,9 @@ def main():
 
     print(f"Fetching all-time contributions for {args.username} from {args.start_year}...")
     contributions = get_all_contributions(args.username, args.start_year, args.cache)
-    total, current, longest, total_range, current_range, longest_range = calculate_stats(contributions)
-    print(f"Stats: Total={total} ({total_range}), Current={current} ({current_range}), Longest={longest} ({longest_range})")
-    svg = generate_svg(total, current, longest, total_range, current_range, longest_range, username=args.username)
+    stats = calculate_stats(contributions)
+    print(f"Stats: All-Time={stats['total_all']}, {stats['current_year']}={stats['total_year']}, Current={stats['current_streak']}, Longest={stats['longest_streak']}")
+    svg = generate_svg(stats, username=args.username)
     
     output_dir = os.path.dirname(os.path.abspath(args.output))
     os.makedirs(output_dir, exist_ok=True)
